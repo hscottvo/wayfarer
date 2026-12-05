@@ -4,7 +4,7 @@ use std::{
 };
 pub mod error;
 use error::Result;
-use git2::Repository;
+use git2::{ErrorCode, Repository};
 use tracing::instrument;
 
 use crate::git::error::GitError::{self as Error};
@@ -12,7 +12,12 @@ use crate::git::error::GitError::{self as Error};
 pub struct GitRepo(Repository);
 impl GitRepo {
     fn new(path: PathBuf) -> Result<Self> {
-        Ok(Self(Repository::open(path)?))
+        let repo = Repository::open(&path);
+        match repo {
+            Ok(repo) => Ok(Self(repo)),
+            Err(e) if e.code() == ErrorCode::NotFound => Err(Error::NotAGitRepo(path)),
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// Gets the name of a git repo. Precedence is
